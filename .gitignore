@@ -1,0 +1,9 @@
+# Client working folders and secrets never belong in this repo
+share.env
+*.env
+!*.env.example
+*.json.key
+*-key.json
+__pycache__/
+*.pyc
+.DS_Store
