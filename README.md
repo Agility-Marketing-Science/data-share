@@ -8,7 +8,7 @@ Sets up a dedicated GCP project, `agility-<client>-data-share`, that sends a cli
 parquet feeds through GCS:
 
 - `conversion_details`: one row per de-duplicated conversion
-- `spend_by_adgroup`: spend per day, campaign and ad group
+- `daily_ad_spend`: spend per day, campaign and ad group
 
 The feeds are BigQuery scheduled queries in `wired-method-217616` that run as the marketing-science
 service account. Each one exports only the rows not sent yet, and records what it sent. See

@@ -5,7 +5,7 @@ Uses the Data Transfer REST API, because the bq CLI can't set failure emails.
 Dry run by default: prints the request. Pass --apply to send it.
 
 	create_scheduled_query.py --project wired-method-217616 \
-		--name agility-acme-data-share__agility__spend_by_adgroup \
+		--name agility-acme-data-share__agility__daily_ad_spend \
 		--schedule "every day 12:00" --sql out_spend.sql \
 		--service-account marketing-science@wired-method-217616.iam.gserviceaccount.com
 
@@ -89,6 +89,11 @@ def main():
 		method, url = "PATCH", f"{API}/{existing['name']}"
 	else:
 		method, url = "POST", f"{API}/{parent}/transferConfigs"
+		# A new config with no start time runs at once. With --run-now that makes two runs at
+		# the same moment, which both see an empty tracking table and can send rows twice.
+		# A start time a few minutes ahead holds the first scheduled run to the next slot.
+		start = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=5)
+		body["scheduleOptions"] = {"startTime": start.strftime("%Y-%m-%dT%H:%M:%SZ")}
 	if qs:
 		url += "?" + urllib.parse.urlencode(qs)
 

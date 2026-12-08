@@ -11,6 +11,11 @@ set -euo pipefail
 source "$1"
 APPLY="${APPLY:-0}"
 
+# Project IDs are 6-30 chars: "agility-" + slug + "-data-share" leaves 11 for the slug
+[[ "${CLIENT}" =~ ^[a-z][a-z0-9-]*[a-z0-9]$ ]] || { echo "CLIENT must be lowercase letters, digits and hyphens: ${CLIENT}" >&2; exit 2; }
+(( ${#PROJECT_ID} <= 30 )) || { echo "${PROJECT_ID} is ${#PROJECT_ID} chars; GCP allows 30, so CLIENT must be 11 chars or fewer" >&2; exit 2; }
+(( ${#PROJECT_NAME} <= 30 )) || { echo "\"${PROJECT_NAME}\" is ${#PROJECT_NAME} chars; GCP allows 30 for a display name, so shorten CLIENT_NAME" >&2; exit 2; }
+
 ROLE_ID="$(echo "${CLIENT}" | tr -cd 'a-z0-9')IngestRole"
 ROLE="projects/${PROJECT_ID}/roles/${ROLE_ID}"
 INGEST_SA="${CLIENT}-ingest@${PROJECT_ID}.iam.gserviceaccount.com"

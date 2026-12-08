@@ -1,6 +1,6 @@
 /*
-Default outbound feed 2: spend_by_adgroup -> gs://{{BUCKET}}/agility/spend_by_adgroup/
-Scheduled query: {{PROJECT_ID}}__agility__spend_by_adgroup (wired-method-217616, marketing-science SA)
+Default outbound feed 2: daily_ad_spend -> gs://{{BUCKET}}/agility/daily_ad_spend/
+Scheduled query: {{PROJECT_ID}}__agility__daily_ad_spend (wired-method-217616, marketing-science SA)
 Trade Desk spend (USD) per day, campaign and ad group. Day D is sent once, on D+1 at 12:00 UTC, and only
 after the advertiser's impressions have loaded through hour 23 of D (see the guard in step 1).
 PSA (control) spend is left out, per the warehouse's spend definition.
@@ -12,7 +12,7 @@ DECLARE from_date DATE;
 DECLARE to_date DATE;
 
 -- 0. Tracking table: every row already sent
-CREATE TABLE IF NOT EXISTS `{{PROJECT_ID}}.agility.spend_by_adgroup` (
+CREATE TABLE IF NOT EXISTS `{{PROJECT_ID}}.agility.daily_ad_spend` (
 	spend_date_utc DATE,
 	campaign_id STRING,
 	campaign_name STRING,
@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS `{{PROJECT_ID}}.agility.spend_by_adgroup` (
 
 -- Only scan days after the last one sent (completed days aren't revised); the first run backfills from START_DATE
 SET from_date = COALESCE(
-	(SELECT DATE_ADD(MAX(spend_date_utc), INTERVAL 1 DAY) FROM `{{PROJECT_ID}}.agility.spend_by_adgroup`),
+	(SELECT DATE_ADD(MAX(spend_date_utc), INTERVAL 1 DAY) FROM `{{PROJECT_ID}}.agility.daily_ad_spend`),
 	DATE '{{START_DATE}}'
 );
 
@@ -44,7 +44,7 @@ SET to_date = LEAST(
 
 -- 1. Hive-style GCS path for this run (timestamp in filename so same-day reruns don't overwrite)
 SET gcs_uri = CONCAT(
-	'gs://{{BUCKET}}/agility/spend_by_adgroup/',
+	'gs://{{BUCKET}}/agility/daily_ad_spend/',
 	'year=', FORMAT_TIMESTAMP('%Y', run_ts), '/',
 	'month=', FORMAT_TIMESTAMP('%m', run_ts), '/',
 	'day=', FORMAT_TIMESTAMP('%d', run_ts), '/',
@@ -80,7 +80,7 @@ left join `wired-method-217616.reds_s3.campaign` c
 	on s.campaign_id = c.campaign_id
 left join `wired-method-217616.reds_s3.ad_group` g
 	on s.adgroup_id = g.ad_group_id
-left join `{{PROJECT_ID}}.agility.spend_by_adgroup` t
+left join `{{PROJECT_ID}}.agility.daily_ad_spend` t
 	on s.spend_date_utc = t.spend_date_utc
 	and s.adgroup_id = t.adgroup_id
 where t.adgroup_id is null
@@ -101,7 +101,7 @@ IF row_count > 0 THEN
 	""", gcs_uri);
 
 	-- 4. Record as sent (only reached if the export succeeded)
-	INSERT INTO `{{PROJECT_ID}}.agility.spend_by_adgroup`
+	INSERT INTO `{{PROJECT_ID}}.agility.daily_ad_spend`
 	SELECT *, run_ts AS sent_at FROM delta;
 END IF;
 

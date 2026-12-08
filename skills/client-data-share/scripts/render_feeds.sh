@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fill the two default outbound feed templates from share.env.
 # Usage: render_feeds.sh share.env <out_dir>
-# Writes <out_dir>/conversion_details.sql and <out_dir>/spend_by_adgroup.sql.
+# Writes <out_dir>/conversion_details.sql and <out_dir>/daily_ad_spend.sql.
 set -euo pipefail
 
 [[ $# -eq 2 && -f "$1" ]] || { echo "usage: $0 share.env <out_dir>" >&2; exit 2; }
@@ -28,4 +28,4 @@ PY
 }
 export PROJECT_ID BUCKET ADVERTISER_IDS START_DATE TAG_TYPE INCLUDE_PSA
 render "${T}/outbound_conversion_details.sql" "${OUT}/conversion_details.sql"
-render "${T}/outbound_spend_by_adgroup.sql" "${OUT}/spend_by_adgroup.sql"
+render "${T}/outbound_daily_ad_spend.sql" "${OUT}/daily_ad_spend.sql"

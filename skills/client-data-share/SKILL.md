@@ -5,7 +5,7 @@ description: >
   GCP project. Creates the project
   agility-<client>-data-share, a <client>-ingest GCS bucket with a custom ingest role, the agility /
   <client> / <client>_source BigQuery datasets, and two default daily feeds (conversion_details and
-  spend_by_adgroup), each a scheduled query in wired-method-217616 that exports parquet deltas to
+  daily_ad_spend), each a scheduled query in wired-method-217616 that exports parquet deltas to
   gs://<client>-ingest/agility/ and records what was sent. Runs them right away so the pipeline is
   live, and can reset a feed to resend it after custom changes. Use when someone wants to share
   data with a client, set up a client data share or ingest
@@ -33,12 +33,14 @@ wired-method-217616                                        agility-<client>-data
 | Feed | Source | Columns | Sent | Key (never sent twice) |
 |---|---|---|---|---|
 | `conversion_details` | `bi_prod.conversion_details`, one tag type (default Purchase Complete), `ifnull(dedup_flag,1)=1` | `advertiser`, `conversion_id`, `conversion_time_utc`, `order_id`, `psa_sample_assignment` (only if the advertiser has PSA), `sent_at` | completed days; late-arriving conversions go out when they land | `conversion_id` |
-| `spend_by_adgroup` | `reds_s3.impressions_all` (PSA spend excluded) + `reds_s3.campaign`, `reds_s3.ad_group` names | `spend_date_utc`, `campaign_id`, `campaign_name`, `adgroup_id`, `adgroup_name`, `spend` (USD), `sent_at` | day D on D+1 at 12:00 UTC, once D has fully loaded | `(spend_date_utc, adgroup_id)` |
+| `daily_ad_spend` | `reds_s3.impressions_all` (PSA spend excluded) + `reds_s3.campaign`, `reds_s3.ad_group` names | `spend_date_utc`, `campaign_id`, `campaign_name`, `adgroup_id`, `adgroup_name`, `spend` (USD), `sent_at` | day D on D+1 at 12:00 UTC, once D has fully loaded | `(spend_date_utc, adgroup_id)` |
 
 Why 12:00 for spend: `impressions_all` loads hourly files in hour order, in batches at about 02:00,
 10:00 and 18:00 UTC. Day D is usually complete by D+1 02:06, but sometimes its last hours only
 come in the 10:00 batch. At 01:00 only about 65% of D has landed, and a sent day is never revised,
 so never schedule spend before ~11:00. The query also refuses to send D until the advertiser's rows reach 23:00 on D.
+
+`daily_ad_spend` is named for what it holds, not its grain, so the grain (ad group today) can change without renaming the table, folder or scheduled query.
 
 `psa_sample_assignment` is `treatment` if the first or last touch came from a non-PSA audience; otherwise it's `control`.
 
@@ -48,7 +50,7 @@ so never schedule spend before ~11:00. The query also refuses to send D until th
 |---|---|
 | `templates/share.env.example` | config for one client; every name derives from `CLIENT` |
 | `scripts/setup_share.sh` | project, APIs, bucket, custom role, SAs, IAM, datasets. Dry run unless `APPLY=1`; checks each resource first, so re-runs are safe |
-| `templates/outbound_conversion_details.sql`, `templates/outbound_spend_by_adgroup.sql` | the default feeds |
+| `templates/outbound_conversion_details.sql`, `templates/outbound_daily_ad_spend.sql` | the default feeds |
 | `scripts/render_feeds.sh` | fills the two feed templates from `share.env` (drops PSA lines when `INCLUDE_PSA=0`) |
 | `scripts/create_scheduled_query.py` | creates/updates a scheduled query (failure email, run-as SA, `--run-now`). Dry run unless `--apply` |
 | `scripts/teardown_share.sh` | deletes a share: its scheduled queries in wired-method, then the project. Dry run unless `APPLY=1 CONFIRM=<PROJECT_ID>` |
@@ -62,7 +64,7 @@ so never schedule spend before ~11:00. The query also refuses to send D until th
 
 Ask in one go for anything you don't have yet:
 
-- **Client slug and display name** (e.g. `acme`, "Acme"). Check that `agility-<slug>-data-share` is free: `gcloud projects describe`.
+- **Client slug and display name** (e.g. `acme`, "Acme"). The slug is **11 characters at most**: GCP project IDs cap at 30, and `agility-` + `-data-share` take 19. Suggest a short form for a long name (`lloyd-co`, not `lloyd-companies`). It's permanent once the project exists. The display name has a 30-character cap too: "Agility <name> Data Share" leaves 11 for the name, so shorten it if needed (it can be renamed later). Check that `agility-<slug>-data-share` is free: `gcloud projects describe`.
 - **Advertiser(s).** Look them up with the Agility Analytics MCP (no gcloud auth needed): match the name case-insensitively on `advertiser` or `partner_company_name` in `wired-method-217616.marketing_science_utility.advertisers`, and confirm the match with the user. A partner can have several advertiser ids (one per location or brand, say), so ask which are in scope.
   - The `dsp` column must be `ttd`. Both feeds read Trade Desk tables; a Walmart DSP client is custom work.
   - `visible_psa` = true → `INCLUDE_PSA=1`; false → `0`.
@@ -121,9 +123,9 @@ will reset it later.
 source <folder>/share.env
 scripts/render_feeds.sh <folder>/share.env <folder>/sql
 bq query --dry_run --use_legacy_sql=false --project_id=wired-method-217616 < <folder>/sql/conversion_details.sql
-bq query --dry_run --use_legacy_sql=false --project_id=wired-method-217616 < <folder>/sql/spend_by_adgroup.sql
+bq query --dry_run --use_legacy_sql=false --project_id=wired-method-217616 < <folder>/sql/daily_ad_spend.sql
 
-for f in conversion_details:"$CONVERSIONS_SCHEDULE" spend_by_adgroup:"$SPEND_SCHEDULE"; do
+for f in conversion_details:"$CONVERSIONS_SCHEDULE" daily_ad_spend:"$SPEND_SCHEDULE"; do
 	feed="${f%%:*}"; sched="${f#*:}"
 	scripts/create_scheduled_query.py --project wired-method-217616 \
 		--name "${PROJECT_ID}__agility__${feed}" --schedule "${sched}" \
