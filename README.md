@@ -10,8 +10,11 @@ parquet feeds through GCS:
 - `conversion_details`: one row per de-duplicated conversion
 - `daily_ad_spend`: spend per day, campaign and ad group
 
-The feeds are BigQuery scheduled queries in `wired-method-217616` that run as the marketing-science
-service account. Each one exports only the rows not sent yet, and records what it sent. See
+Each feed is a plain SELECT (`feeds/<feed>.sql`) that you can preview against real data before
+anything exists, so you can work out custom feeds first ("custom query mode") or start from the
+defaults. A build step turns each one into a BigQuery scheduled query in `wired-method-217616`,
+running as the marketing-science service account, that exports only the rows not sent yet and
+records what it sent. See
 [`skills/client-data-share/SKILL.md`](skills/client-data-share/SKILL.md) for the full workflow.
 
 ### Install

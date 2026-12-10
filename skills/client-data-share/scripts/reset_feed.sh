@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Clear one outbound feed so it can be rebuilt from scratch after a change to its columns or filters.
-# Deletes everything under gs://<bucket>/agility/<feed>/ and drops <project>.agility.<feed> (the
-# record of what was sent). The next run then re-sends all history from START_DATE.
+# Deletes everything under gs://<bucket>/agility/<feed>/ and drops <project>.agility.<feed> (the record of
+# what was sent). The next run then re-sends all history from START_DATE.
 # Usage:  reset_feed.sh share.env <feed>            # dry run
 #         APPLY=1 reset_feed.sh share.env <feed>
-# Then:   create_scheduled_query.py ... --update --run-now --apply   with the changed SQL.
+# Then:   build_feeds.py ... --only <feed>, then create_feeds.py ... --only <feed> --update --run-now --apply
 # Once the client is reading the feed, tell them first: their copy of past files disappears.
 set -euo pipefail
 
